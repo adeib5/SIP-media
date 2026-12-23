@@ -1,7 +1,100 @@
 <?php
 
+use App\Http\Controllers\Admin\AgendaController;
+use App\Http\Controllers\Admin\MasterDataController;
+use App\Http\Controllers\Admin\PartnershipController;
+use App\Http\Controllers\Admin\VerificationController;
+use App\Http\Controllers\Auth\AuthController;
+use App\Http\Controllers\Auth\TwoFactorController;
+use App\Http\Controllers\Pendaftar\MediaProfileController;
+use App\Http\Controllers\Pendaftar\MonthlyReportController;
+use App\Http\Controllers\Pendaftar\SubmissionController;
+use App\Http\Controllers\Pimpinan\DashboardController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
     return view('welcome');
 });
+
+Route::middleware('guest')->group(function () {
+    Route::post('/register', [AuthController::class, 'register'])->name('register');
+    Route::post('/login', [AuthController::class, 'login'])
+        ->middleware('throttle:6,1')
+        ->name('login.submit');
+});
+
+Route::middleware('auth')->group(function () {
+    Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+
+    Route::get('/2fa/setup', [TwoFactorController::class, 'showSetup'])->name('2fa.setup');
+    Route::post('/2fa/enable', [TwoFactorController::class, 'enable'])
+        ->middleware('throttle:6,1')
+        ->name('2fa.enable');
+    Route::get('/2fa/verify', [TwoFactorController::class, 'showVerify'])->name('2fa.verify');
+    Route::post('/2fa/verify', [TwoFactorController::class, 'verify'])
+        ->middleware('throttle:6,1')
+        ->name('2fa.verify.submit');
+    Route::delete('/2fa/disable', [TwoFactorController::class, 'disable'])->name('2fa.disable');
+});
+
+Route::middleware(['auth', '2fa.verified', 'role:pendaftar'])
+    ->prefix('pendaftar')
+    ->name('pendaftar.')
+    ->group(function () {
+        Route::get('/dashboard', fn () => response()->json(['dashboard' => 'pendaftar']))
+            ->name('dashboard');
+        Route::get('/profile', [MediaProfileController::class, 'show'])->name('profile.show');
+        Route::patch('/profile', [MediaProfileController::class, 'update'])->name('profile.update');
+        Route::get('/submissions', [SubmissionController::class, 'index'])->name('submissions.index');
+        Route::post('/submissions', [SubmissionController::class, 'store'])->name('submissions.store');
+        Route::post('/submissions/{id}/resubmit', [SubmissionController::class, 'resubmit'])
+            ->name('submissions.resubmit');
+        Route::get('/monthly-reports', [MonthlyReportController::class, 'index'])
+            ->name('monthly-reports.index');
+        Route::post('/monthly-reports', [MonthlyReportController::class, 'store'])
+            ->name('monthly-reports.store');
+    });
+
+Route::middleware(['auth', '2fa.verified', 'role:admin'])
+    ->prefix('admin')
+    ->name('admin.')
+    ->group(function () {
+        Route::get('/dashboard', fn () => response()->json(['dashboard' => 'admin']))
+            ->name('dashboard');
+
+        Route::get('/categories', [MasterDataController::class, 'categories'])->name('categories.index');
+        Route::post('/categories', [MasterDataController::class, 'storeCategory'])->name('categories.store');
+        Route::put('/categories/{category}', [MasterDataController::class, 'updateCategory'])
+            ->name('categories.update');
+        Route::delete('/categories/{category}', [MasterDataController::class, 'destroyCategory'])
+            ->name('categories.destroy');
+
+        Route::get('/requirement-masters', [MasterDataController::class, 'requirements'])
+            ->name('requirements.index');
+        Route::post('/requirement-masters', [MasterDataController::class, 'storeRequirement'])
+            ->name('requirements.store');
+        Route::put('/requirement-masters/{requirementMaster}', [MasterDataController::class, 'updateRequirement'])
+            ->name('requirements.update');
+        Route::delete('/requirement-masters/{requirementMaster}', [MasterDataController::class, 'destroyRequirement'])
+            ->name('requirements.destroy');
+
+        Route::get('/submissions', [VerificationController::class, 'index'])->name('submissions.index');
+        Route::patch('/submissions/{submission}/verify', [VerificationController::class, 'verify'])
+            ->name('submissions.verify');
+
+        Route::get('/partnerships', [PartnershipController::class, 'index'])->name('partnerships.index');
+        Route::patch('/partnerships/{partnership}/status', [PartnershipController::class, 'updateStatus'])
+            ->name('partnerships.status');
+
+        Route::apiResource('agendas', AgendaController::class);
+    });
+
+Route::middleware(['auth', '2fa.verified', 'role:pimpinan'])
+    ->prefix('pimpinan')
+    ->name('pimpinan.')
+    ->group(function () {
+        Route::get('/dashboard', [DashboardController::class, 'summary'])->name('dashboard');
+        Route::get('/summary', [DashboardController::class, 'summary'])->name('summary');
+        Route::get('/reports', [DashboardController::class, 'reports'])->name('reports');
+        Route::get('/activity-logs', [DashboardController::class, 'activityLogs'])->name('activity-logs');
+    });
