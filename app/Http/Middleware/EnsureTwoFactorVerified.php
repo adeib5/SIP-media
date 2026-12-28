@@ -13,12 +13,14 @@ class EnsureTwoFactorVerified
     {
         $user = $request->user();
 
-        if (
-            $user instanceof User
-            && $user->google2fa_enabled
-            && $request->session()->get('2fa_verified') !== true
-        ) {
-            return redirect()->route('2fa.verify');
+        if ($user instanceof User) {
+            if (! $user->google2fa_enabled) {
+                return redirect()->route('2fa.setup');
+            }
+
+            if ($request->session()->get('2fa_verified') !== true) {
+                return redirect()->route('2fa.verify');
+            }
         }
 
         return $next($request);

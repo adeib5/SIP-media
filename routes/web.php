@@ -6,22 +6,75 @@ use App\Http\Controllers\Admin\PartnershipController;
 use App\Http\Controllers\Admin\VerificationController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Auth\TwoFactorController;
+use App\Http\Controllers\MediaPortalController;
 use App\Http\Controllers\Pendaftar\MediaProfileController;
 use App\Http\Controllers\Pendaftar\MonthlyReportController;
 use App\Http\Controllers\Pendaftar\SubmissionController;
 use App\Http\Controllers\Pimpinan\DashboardController;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
     return view('welcome');
-});
+})->name('home');
+
+Route::get('/portal/{media}', [MediaPortalController::class, 'show'])
+    ->whereIn('media', array_keys(config('media_portals.portals')))
+    ->name('media.portal');
 
 Route::middleware('guest')->group(function () {
+    Route::get('/login', function (Request $request) {
+        $mediaSlug = $request->query('media');
+        $portal = is_string($mediaSlug) ? config("media_portals.portals.{$mediaSlug}") : null;
+
+        abort_if($mediaSlug !== null && $portal === null, 404);
+
+        return view('auth.login', [
+            'portal' => $portal,
+            'mediaSlug' => $mediaSlug,
+        ]);
+    })->name('login.page');
+
+    Route::get('/daftar/{media}', function (string $media) {
+        $portal = config("media_portals.portals.{$media}");
+
+        abort_if($portal === null, 404);
+
+        return view('auth.register', [
+            'portal' => $portal,
+            'mediaSlug' => $media,
+        ]);
+    })->whereIn('media', array_keys(config('media_portals.portals')))->name('register.page');
+
+    Route::post('/register/email-otp', [AuthController::class, 'sendRegistrationEmailOtp'])
+        ->middleware('throttle:6,1')
+        ->name('register.email-otp');
+
+    Route::get('/lupa-password', fn () => view('pages.placeholder', [
+        'title' => 'Lupa Kata Sandi',
+        'description' => 'Pemulihan kata sandi akan dilengkapi pada tahap berikutnya.',
+    ]))->name('password.placeholder');
+
+    Route::get('/pemulihan-2fa', fn () => view('pages.placeholder', [
+        'title' => 'Pemulihan Google Authenticator',
+        'description' => 'Pemulihan 2FA memerlukan bantuan administrator SIP MEDIA.',
+    ]))->name('2fa.recovery.placeholder');
+
     Route::post('/register', [AuthController::class, 'register'])->name('register');
     Route::post('/login', [AuthController::class, 'login'])
         ->middleware('throttle:6,1')
         ->name('login.submit');
 });
+
+Route::view('/panduan-sop', 'pages.placeholder', [
+    'title' => 'Panduan SOP & Alur 4 Fase',
+    'description' => 'Panduan SOP dan tahapan kerja sama media.',
+])->name('guide.show');
+
+Route::view('/format-surat-mou', 'pages.placeholder', [
+    'title' => 'Format Surat & MOU',
+    'description' => 'Format surat dan dokumen MOU kerja sama media.',
+])->name('documents.show');
 
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');

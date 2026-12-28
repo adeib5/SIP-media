@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -82,7 +83,7 @@ class TwoFactorController extends Controller
         return view('auth.two-factor.verify', ['email' => $user->email]);
     }
 
-    public function verify(Request $request): RedirectResponse
+    public function verify(Request $request): RedirectResponse|JsonResponse
     {
         $user = $this->authenticatedUser($request);
 
@@ -96,6 +97,13 @@ class TwoFactorController extends Controller
 
         $this->ensureValidCode($user, $validated['code']);
         $request->session()->put('2fa_verified', true);
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => 'Verifikasi Google Authenticator berhasil.',
+                'redirect' => route($this->dashboardRouteName($user)),
+            ]);
+        }
 
         return $this->redirectToDashboard($user);
     }
@@ -139,16 +147,21 @@ class TwoFactorController extends Controller
 
     private function redirectToDashboard(User $user): RedirectResponse
     {
+        return redirect()->route($this->dashboardRouteName($user));
+    }
+
+    private function dashboardRouteName(User $user): string
+    {
         if ($user->hasRole('admin')) {
-            return redirect()->route('admin.dashboard');
+            return 'admin.dashboard';
         }
 
         if ($user->hasRole('pimpinan')) {
-            return redirect()->route('pimpinan.dashboard');
+            return 'pimpinan.dashboard';
         }
 
         if ($user->hasRole('pendaftar')) {
-            return redirect()->route('pendaftar.dashboard');
+            return 'pendaftar.dashboard';
         }
 
         abort(403, 'Pengguna tidak memiliki role SIP MEDIA yang valid.');

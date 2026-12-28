@@ -2,8 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Mail\RegistrationEmailOtp;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
@@ -14,12 +16,15 @@ class AuthTest extends TestCase
     public function test_media_registration_creates_user_profile_and_pendaftar_role(): void
     {
         Role::findOrCreate('pendaftar', 'web');
+        $otp = $this->sendRegistrationOtp('media@example.com');
 
         $response = $this->postJson(route('register'), [
             'name' => 'Media Contoh',
             'email' => 'media@example.com',
+            'email_otp' => $otp,
             'password' => 'media-password',
             'password_confirmation' => 'media-password',
+            'media' => 'online-siber',
             'nama_perusahaan' => 'PT Media Contoh',
             'nama_media' => 'Media Contoh Online',
             'alamat' => 'Bandar Lampung',
@@ -32,12 +37,16 @@ class AuthTest extends TestCase
             ->assertCreated()
             ->assertJsonPath('user.email', 'media@example.com')
             ->assertJsonPath('user.roles.0', 'pendaftar')
-            ->assertJsonPath('redirect', route('pendaftar.dashboard'));
+            ->assertJsonPath('two_factor_setup_required', true)
+            ->assertJsonPath('redirect', route('2fa.setup'))
+            ->assertSessionHas('selected_media_portal', 'online-siber');
 
         $user = User::where('email', 'media@example.com')->firstOrFail();
 
         $this->assertAuthenticatedAs($user);
         $this->assertTrue($user->hasRole('pendaftar'));
+        $this->assertNotNull($user->email_verified_at);
+        $this->assertSame('online-siber', session('selected_media_portal'));
         $this->assertDatabaseHas('media_profiles', [
             'user_id' => $user->id,
             'nama_media' => 'Media Contoh Online',
@@ -56,7 +65,53 @@ class AuthTest extends TestCase
         $this->assertGuest();
     }
 
-    public function test_login_without_two_factor_returns_role_dashboard(): void
+    public function test_registration_requires_email_otp_verification(): void
+    {
+        $this->postJson(route('register'), [
+            'name' => 'Media Contoh',
+            'email' => 'media@example.com',
+            'password' => 'media-password',
+            'password_confirmation' => 'media-password',
+            'media' => 'online-siber',
+            'nama_perusahaan' => 'PT Media Contoh',
+            'nama_media' => 'Media Contoh Online',
+            'alamat' => 'Bandar Lampung',
+            'nama_direktur' => 'Direktur Contoh',
+            'nama_pic' => 'PIC Contoh',
+            'kontak_pic' => '081234567890',
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('email_otp');
+
+        $this->assertDatabaseMissing('users', ['email' => 'media@example.com']);
+    }
+
+    public function test_login_and_registration_pages_render_for_the_selected_portal(): void
+    {
+        $this->get(route('login.page', ['media' => 'online-siber']))
+            ->assertOk()
+            ->assertSee('Masuk ke SIP MEDIA')
+            ->assertSee('Media Online / Siber');
+
+        $this->get(route('register.page', ['media' => 'online-siber']))
+            ->assertOk()
+            ->assertSee('Buat Akun Media Partner')
+            ->assertSee('Nama direktur / pimpinan')
+            ->assertSee('Alamat perusahaan')
+            ->assertSee('Nomor ini hanya untuk kontak PIC; verifikasi akun menggunakan OTP email.')
+            ->assertDontSee('OTP WhatsApp');
+    }
+
+    public function test_registration_email_otp_fails_honestly_without_configured_mailer(): void
+    {
+        config(['mail.default' => 'log']);
+
+        $this->postJson(route('register.email-otp'), ['email' => 'media@example.com'])
+            ->assertStatus(503)
+            ->assertJsonPath('message', 'Email belum dikonfigurasi untuk pengiriman. Atur MAIL_MAILER ke SMTP dan lengkapi pengaturan mail di .env.');
+    }
+
+    public function test_login_without_two_factor_requires_setup(): void
     {
         $user = $this->userWithRole('pimpinan');
 
@@ -64,9 +119,9 @@ class AuthTest extends TestCase
             'email' => $user->email,
             'password' => 'password',
         ])
-            ->assertOk()
-            ->assertJsonPath('two_factor_required', false)
-            ->assertJsonPath('redirect', route('pimpinan.dashboard'));
+            ->assertAccepted()
+            ->assertJsonPath('two_factor_setup_required', true)
+            ->assertJsonPath('redirect', route('2fa.setup'));
 
         $this->assertAuthenticatedAs($user);
     }
@@ -104,6 +159,17 @@ class AuthTest extends TestCase
         $this->assertGuest();
     }
 
+    public function test_browser_logout_returns_to_the_public_homepage(): void
+    {
+        $user = $this->userWithRole('pendaftar');
+
+        $this->actingAs($user)
+            ->post(route('logout'))
+            ->assertRedirect(route('home'));
+
+        $this->assertGuest();
+    }
+
     /**
      * @param  array<string, mixed>  $attributes
      */
@@ -119,5 +185,26 @@ class AuthTest extends TestCase
         $user->assignRole($roleModel);
 
         return $user;
+    }
+
+    private function sendRegistrationOtp(string $email): string
+    {
+        config(['mail.default' => 'smtp']);
+        Mail::fake();
+
+        $this->postJson(route('register.email-otp'), ['email' => $email])
+            ->assertOk()
+            ->assertJsonPath('message', 'Kode OTP telah dikirim ke email. Kode berlaku selama 10 menit.');
+
+        $code = null;
+        Mail::assertSent(RegistrationEmailOtp::class, function (RegistrationEmailOtp $mail) use (&$code, $email): bool {
+            $code = $mail->code;
+
+            return $mail->hasTo($email);
+        });
+
+        $this->assertIsString($code);
+
+        return $code;
     }
 }

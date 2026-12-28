@@ -10,6 +10,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use PragmaRX\Google2FALaravel\Google2FA;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
@@ -329,6 +330,8 @@ class RoleWorkflowTest extends TestCase
         $user = User::factory()->create([
             'email' => "{$role}@example.com",
             'password' => 'password',
+            'google2fa_secret' => app(Google2FA::class)->generateSecretKey(),
+            'google2fa_enabled' => true,
         ]);
         $user->assignRole($roleModel);
 

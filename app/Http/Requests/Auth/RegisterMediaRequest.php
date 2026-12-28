@@ -7,6 +7,13 @@ use Illuminate\Validation\Rule;
 
 class RegisterMediaRequest extends FormRequest
 {
+    protected function prepareForValidation(): void
+    {
+        if (is_string($this->input('email'))) {
+            $this->merge(['email' => mb_strtolower(trim($this->input('email')))]);
+        }
+    }
+
     public function authorize(): bool
     {
         return true;
@@ -20,7 +27,9 @@ class RegisterMediaRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users', 'email')],
+            'email_otp' => ['required', 'digits:6'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'media' => ['required', 'string', Rule::in(array_keys(config('media_portals.portals')))],
             'nama_perusahaan' => ['required', 'string', 'max:255'],
             'nama_media' => ['required', 'string', 'max:255'],
             'alamat' => ['required', 'string'],

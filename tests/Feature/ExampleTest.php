@@ -14,6 +14,24 @@ class ExampleTest extends TestCase
     {
         $response = $this->get('/');
 
-        $response->assertStatus(200);
+        $response
+            ->assertOk()
+            ->assertSee('Pilih Jenis Media Anda Sebelum Login')
+            ->assertSee(route('media.portal', ['media' => 'online-siber']), false)
+            ->assertDontSee('Portal Admin / Verifikator & Pimpinan');
+
+        $this->get('/portal-admin')->assertNotFound();
+    }
+
+    public function test_landing_page_secondary_destinations_open_temporary_placeholder_pages(): void
+    {
+        foreach ([
+            route('guide.show'),
+            route('documents.show'),
+        ] as $destination) {
+            $this->get($destination)
+                ->assertOk()
+                ->assertSee('Halaman ini akan dilengkapi pada tahap pengembangan berikutnya.');
+        }
     }
 }

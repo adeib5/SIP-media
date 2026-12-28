@@ -21,6 +21,29 @@ class TwoFactorTest extends TestCase
             ->assertRedirect(route('2fa.verify'));
     }
 
+    public function test_user_without_two_factor_must_finish_setup_before_opening_dashboard(): void
+    {
+        $user = User::factory()->create();
+        $user->assignRole(Role::findOrCreate('admin', 'web'));
+
+        $this->actingAs($user)
+            ->get(route('admin.dashboard'))
+            ->assertRedirect(route('2fa.setup'));
+    }
+
+    public function test_new_user_can_view_two_factor_setup_and_qr_code(): void
+    {
+        $user = User::factory()->create();
+        $user->assignRole(Role::findOrCreate('pendaftar', 'web'));
+
+        $this->actingAs($user)
+            ->get(route('2fa.setup'))
+            ->assertOk()
+            ->assertSee('Aktivasi Google Authenticator')
+            ->assertSee('data:image/svg+xml;base64,', false)
+            ->assertSee('Kunci ini dapat menghasilkan kode login.');
+    }
+
     public function test_verified_admin_can_open_role_protected_dashboard(): void
     {
         $user = $this->twoFactorAdmin();
@@ -32,14 +55,45 @@ class TwoFactorTest extends TestCase
             ->assertExactJson(['dashboard' => 'admin']);
     }
 
-    public function test_valid_otp_verifies_session_and_redirects_by_role(): void
+    public function test_admin_is_redirected_to_dashboard_after_login_from_a_media_portal(): void
     {
         $user = $this->twoFactorAdmin();
         $code = app(Google2FA::class)->getCurrentOtp($user->google2fa_secret);
 
         $this->actingAs($user)
+            ->withSession(['selected_media_portal' => 'online-siber'])
             ->post(route('2fa.verify.submit'), ['code' => $code])
             ->assertRedirect(route('admin.dashboard'))
+            ->assertSessionHas('2fa_verified', true);
+    }
+
+    public function test_pimpinan_is_redirected_to_dashboard_after_login_from_a_media_portal(): void
+    {
+        $user = User::factory()->create([
+            'email' => 'pimpinan@example.com',
+            'password' => 'password',
+            'google2fa_secret' => app(Google2FA::class)->generateSecretKey(),
+            'google2fa_enabled' => true,
+        ]);
+        $user->assignRole(Role::findOrCreate('pimpinan', 'web'));
+        $code = app(Google2FA::class)->getCurrentOtp($user->google2fa_secret);
+
+        $this->actingAs($user)
+            ->withSession(['selected_media_portal' => 'media-cetak'])
+            ->post(route('2fa.verify.submit'), ['code' => $code])
+            ->assertRedirect(route('pimpinan.dashboard'))
+            ->assertSessionHas('2fa_verified', true);
+    }
+
+    public function test_json_otp_verification_returns_dashboard_url(): void
+    {
+        $user = $this->twoFactorAdmin();
+        $code = app(Google2FA::class)->getCurrentOtp($user->google2fa_secret);
+
+        $this->actingAs($user)
+            ->postJson(route('2fa.verify.submit'), ['code' => $code])
+            ->assertOk()
+            ->assertJsonPath('redirect', route('admin.dashboard'))
             ->assertSessionHas('2fa_verified', true);
     }
 
