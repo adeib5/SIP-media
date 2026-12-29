@@ -13,6 +13,7 @@ use App\Models\SubmissionDocument;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -132,7 +133,7 @@ class SubmissionController extends Controller
         ], 201);
     }
 
-    public function resubmit(ResubmitSubmissionRequest $request, int $id): JsonResponse
+    public function resubmit(ResubmitSubmissionRequest $request, int $id): JsonResponse|RedirectResponse
     {
         $profile = $this->profileFor($request);
         $submission = $profile->submissions()
@@ -140,6 +141,12 @@ class SubmissionController extends Controller
             ->findOrFail($id);
 
         if ($submission->status !== 'revisi') {
+            if (! $request->expectsJson()) {
+                return back()->withErrors([
+                    'documents' => 'Pengajuan hanya dapat dikirim ulang saat berstatus revisi.',
+                ]);
+            }
+
             return response()->json([
                 'message' => 'Pengajuan hanya dapat dikirim ulang saat berstatus revisi.',
             ], 409);
@@ -217,6 +224,12 @@ class SubmissionController extends Controller
 
         if ($oldPaths !== [] && ! Storage::disk('public')->delete($oldPaths)) {
             report(new RuntimeException('Failed to remove replaced submission documents.'));
+        }
+
+        if (! $request->expectsJson()) {
+            return redirect()
+                ->route('pendaftar.repairs.page')
+                ->with('status', 'Dokumen revisi berhasil dikirim ulang dan sedang menunggu pemeriksaan verifikator.');
         }
 
         return response()->json([

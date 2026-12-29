@@ -15,6 +15,7 @@ use App\Models\User;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Spatie\Activitylog\Models\Activity;
 
@@ -190,7 +191,15 @@ class PortalPageController extends Controller
     public function notifications(Request $request): View
     {
         $data = $this->pageData($request);
-        $data['activities'] = $this->activitiesFor($data['user']);
+        $user = $data['user'];
+        $data['activities'] = $this->activitiesFor($user);
+
+        $latestActivityId = $this->latestActivityIdFor($user);
+        if ($latestActivityId > 0) {
+            Cache::forever($this->notificationsSeenKey($user), $latestActivityId);
+        }
+
+        $data['activityCount'] = 0;
 
         return view('pendaftar.notifications', $data);
     }
@@ -387,9 +396,25 @@ class PortalPageController extends Controller
 
     private function activityCountFor(User $user): int
     {
+        $lastSeenId = (int) Cache::get($this->notificationsSeenKey($user), 0);
+
         return Activity::query()
             ->where('causer_type', $user::class)
             ->where('causer_id', $user->id)
+            ->when($lastSeenId > 0, fn ($query) => $query->where('id', '>', $lastSeenId))
             ->count();
+    }
+
+    private function latestActivityIdFor(User $user): int
+    {
+        return (int) Activity::query()
+            ->where('causer_type', $user::class)
+            ->where('causer_id', $user->id)
+            ->max('id');
+    }
+
+    private function notificationsSeenKey(User $user): string
+    {
+        return "pendaftar:{$user->id}:notifications_last_seen_id";
     }
 }

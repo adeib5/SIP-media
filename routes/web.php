@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\AdminPageController;
 use App\Http\Controllers\Admin\AgendaController;
 use App\Http\Controllers\Admin\MasterDataController;
 use App\Http\Controllers\Admin\PartnershipController;
@@ -123,8 +124,38 @@ Route::middleware(['auth', '2fa.verified', 'role:admin'])
     ->prefix('admin')
     ->name('admin.')
     ->group(function () {
-        Route::get('/dashboard', fn () => response()->json(['dashboard' => 'admin']))
-            ->name('dashboard');
+        Route::get('/dashboard', [AdminPageController::class, 'dashboard'])->name('dashboard');
+        Route::get('/antrean-pengajuan', [AdminPageController::class, 'queue'])->name('queue');
+        Route::get('/antrean-pengajuan/export', [AdminPageController::class, 'exportQueue'])->name('queue.export');
+        Route::get('/pemeriksaan-dokumen/{submission?}', [AdminPageController::class, 'review'])->name('review');
+        Route::patch('/pemeriksaan-dokumen/{submission}/dokumen/{document}', [AdminPageController::class, 'updateDocument'])
+            ->name('review.document');
+        Route::patch('/pemeriksaan-dokumen/{submission}/rekomendasi', [AdminPageController::class, 'submitRecommendation'])
+            ->name('review.recommend');
+        Route::get('/pemeriksaan-dokumen/{submission}/dokumen/{document}/file', [AdminPageController::class, 'previewDocumentFile'])
+            ->name('review.file');
+        Route::get('/aktivasi-mou/{partnership?}', [AdminPageController::class, 'mou'])->name('mou');
+        Route::post('/aktivasi-mou/{partnership}/activate', [AdminPageController::class, 'activateMou'])
+            ->name('mou.activate');
+        Route::post('/aktivasi-mou/kategori', [AdminPageController::class, 'storeCategoryWeb'])
+            ->name('mou.categories.store');
+        Route::post('/aktivasi-mou/syarat', [AdminPageController::class, 'storeRequirementWeb'])
+            ->name('mou.requirements.store');
+        Route::get('/agenda-bukti-tayang', [AdminPageController::class, 'agendasPage'])->name('agendas.page');
+        Route::post('/agenda-bukti-tayang', [AdminPageController::class, 'storeAgendaWeb'])->name('agendas.store.web');
+        Route::patch('/agenda-bukti-tayang/laporan/{report}', [AdminPageController::class, 'verifyMonthlyReport'])
+            ->name('reports.verify');
+        Route::get('/laporan-ekspor', [AdminPageController::class, 'reportsPage'])->name('reports.page');
+        Route::get('/laporan-ekspor/export/{type}', [AdminPageController::class, 'exportReport'])->name('reports.export');
+        Route::get('/master-data', [AdminPageController::class, 'masterDataPage'])->name('master-data.page');
+        Route::put('/master-data/syarat/{requirementMaster}', [AdminPageController::class, 'updateRequirementWeb'])
+            ->name('master.requirements.update');
+        Route::get('/akun-pengguna', [AdminPageController::class, 'usersPage'])->name('users.page');
+        Route::post('/akun-pengguna', [AdminPageController::class, 'storeUserWeb'])->name('users.store');
+        Route::put('/akun-pengguna/{targetUser}', [AdminPageController::class, 'updateUserWeb'])->name('users.update');
+        Route::post('/akun-pengguna/{targetUser}/reset-2fa', [AdminPageController::class, 'resetUserTwoFactor'])
+            ->name('users.reset2fa');
+        Route::get('/notifikasi', [AdminPageController::class, 'notificationsPage'])->name('notifications.page');
 
         Route::get('/categories', [MasterDataController::class, 'categories'])->name('categories.index');
         Route::post('/categories', [MasterDataController::class, 'storeCategory'])->name('categories.store');
