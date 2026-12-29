@@ -27,7 +27,9 @@ class RegisterMediaRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users', 'email')],
-            'email_otp' => ['required', 'digits:6'],
+            'email_otp' => config('auth.registration_email_otp_required')
+                ? ['required', 'digits:6']
+                : ['nullable', 'digits:6'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
             'media' => ['required', 'string', Rule::in(array_keys(config('media_portals.portals')))],
             'nama_perusahaan' => ['required', 'string', 'max:255'],

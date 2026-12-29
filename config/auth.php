@@ -20,6 +20,9 @@ return [
         'passwords' => env('AUTH_PASSWORD_BROKER', 'users'),
     ],
 
+    'registration_email_otp_required' => env('APP_ENV', 'production') !== 'local'
+        || env('REGISTRATION_EMAIL_OTP_REQUIRED', true),
+
     /*
     |--------------------------------------------------------------------------
     | Authentication Guards

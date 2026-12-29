@@ -31,7 +31,7 @@
                     <span class="auth-role-badge">2FA wajib</span>
                 </div>
                 <div class="auth-setup-content">
-                    <img class="auth-qr-code" src="{{ $qrCodeSvg }}" alt="Kode QR setup Google Authenticator">
+                    <img class="auth-qr-code" src="{{ $qrCodeSrc }}" width="220" height="220" alt="Kode QR setup Google Authenticator">
                     <div class="auth-setup-instructions">
                         <strong>1. Pindai QR dengan aplikasi authenticator</strong>
                         <p>Gunakan aplikasi resmi Google Authenticator atau aplikasi TOTP yang kompatibel.</p>

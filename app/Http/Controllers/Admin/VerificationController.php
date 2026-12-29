@@ -62,6 +62,10 @@ class VerificationController extends Controller
             if ($data['status'] === 'diterima') {
                 $submission->approved_by = $request->user()->getAuthIdentifier();
                 $submission->approved_at = now();
+                $submission->documents()->update([
+                    'status_dokumen' => 'valid',
+                    'verified_by' => $request->user()->getAuthIdentifier(),
+                ]);
             } else {
                 $submission->approved_by = null;
                 $submission->approved_at = null;

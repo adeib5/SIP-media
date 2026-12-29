@@ -40,7 +40,7 @@ class RoleSeeder extends Seeder
             ],
             [
                 'name' => 'Media Contoh',
-                'email' => 'media@sipmedia.com',
+                'email' => 'media@gmail.com',
                 'password' => 'media123',
                 'role' => 'pendaftar',
             ],

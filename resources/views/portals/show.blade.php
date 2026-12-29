@@ -22,7 +22,7 @@
 
             <div class="portal-header-actions">
                 <div class="portal-auth-links">
-                    <a class="portal-button portal-button-quiet" href="{{ route('login.page', ['media' => $mediaSlug]) }}">Masuk</a>
+                    <a class="portal-button portal-button-quiet" href="{{ route('login', ['media' => $mediaSlug]) }}">Masuk</a>
                     <a class="portal-button portal-button-solid" href="{{ route('register.page', ['media' => $mediaSlug]) }}">Daftar Akun</a>
                 </div>
                 <a class="portal-button portal-button-quiet portal-mou-link" href="{{ route('documents.show') }}">Format Surat &amp; MOU</a>

@@ -18,6 +18,9 @@ return Application::configure(basePath: dirname(__DIR__))
             '2fa.verified' => EnsureTwoFactorVerified::class,
             'role' => RoleMiddleware::class,
         ]);
+        $middleware->redirectUsersTo(
+            fn (Request $request): string => route('2fa.setup'),
+        );
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

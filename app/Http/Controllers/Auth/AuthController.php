@@ -48,40 +48,46 @@ class AuthController extends Controller
     public function register(RegisterMediaRequest $request): JsonResponse
     {
         $data = $request->validated();
+        $emailOtpRequired = (bool) config('auth.registration_email_otp_required');
         $otpKey = $this->registrationOtpKey($data['email']);
-        $otpHash = Cache::get($otpKey);
+        $otpAttemptsKey = $this->registrationOtpAttemptsKey($data['email']);
 
-        if (! is_string($otpHash)) {
-            throw ValidationException::withMessages([
-                'email_otp' => ['Minta kode OTP email terlebih dahulu.'],
-            ]);
+        if ($emailOtpRequired) {
+            $otpHash = Cache::get($otpKey);
+
+            if (! is_string($otpHash)) {
+                throw ValidationException::withMessages([
+                    'email_otp' => ['Minta kode OTP email terlebih dahulu.'],
+                ]);
+            }
+
+            $attempts = Cache::increment($otpAttemptsKey);
+
+            if (! is_int($attempts) || $attempts > 5) {
+                Cache::forget($otpKey);
+                Cache::forget($otpAttemptsKey);
+
+                throw ValidationException::withMessages([
+                    'email_otp' => ['Batas percobaan OTP tercapai. Minta kode baru.'],
+                ]);
+            }
+
+            if (! Hash::check($data['email_otp'], $otpHash)) {
+                throw ValidationException::withMessages([
+                    'email_otp' => ['Kode OTP email tidak valid.'],
+                ]);
+            }
         }
 
-        $attemptsKey = $this->registrationOtpAttemptsKey($data['email']);
-        $attempts = Cache::increment($attemptsKey);
-
-        if (! is_int($attempts) || $attempts > 5) {
-            Cache::forget($otpKey);
-            Cache::forget($attemptsKey);
-
-            throw ValidationException::withMessages([
-                'email_otp' => ['Batas percobaan OTP tercapai. Minta kode baru.'],
-            ]);
-        }
-
-        if (! Hash::check($data['email_otp'], $otpHash)) {
-            throw ValidationException::withMessages([
-                'email_otp' => ['Kode OTP email tidak valid.'],
-            ]);
-        }
-
-        $user = DB::transaction(function () use ($data): User {
+        $user = DB::transaction(function () use ($data, $emailOtpRequired): User {
             $user = User::create([
                 'name' => $data['name'],
                 'email' => $data['email'],
                 'password' => $data['password'],
             ]);
-            $user->forceFill(['email_verified_at' => now()])->save();
+            if ($emailOtpRequired) {
+                $user->forceFill(['email_verified_at' => now()])->save();
+            }
 
             $user->assignRole('pendaftar');
             $user->mediaProfile()->create([
@@ -101,7 +107,7 @@ class AuthController extends Controller
         });
 
         Cache::forget($otpKey);
-        Cache::forget($attemptsKey);
+        Cache::forget($otpAttemptsKey);
         Auth::login($user);
         $request->session()->regenerate();
         $request->session()->forget('2fa_verified');

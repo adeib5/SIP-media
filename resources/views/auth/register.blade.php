@@ -15,7 +15,7 @@
                 <p>Kategori media mengikuti pilihan portal agar persyaratan dan layanan yang Anda akses sesuai.</p>
                 <ol class="auth-steps">
                     <li><span>1</span><div><strong>Identitas badan usaha & PIC</strong><small>Satu perusahaan hanya menggunakan satu akun resmi.</small></div></li>
-                    <li><span>2</span><div><strong>Verifikasi alamat email</strong><small>Kode OTP dikirim ke email aktif dan berlaku 10 menit.</small></div></li>
+                    <li><span>2</span><div><strong>{{ config('auth.registration_email_otp_required') ? 'Verifikasi alamat email' : 'Pendaftaran uji coba lokal' }}</strong><small>{{ config('auth.registration_email_otp_required') ? 'Kode OTP dikirim ke email aktif dan berlaku 10 menit.' : 'Verifikasi OTP email dilewati sementara di environment lokal.' }}</small></div></li>
                     <li><span>3</span><div><strong>Aktivasi Google Authenticator</strong><small>Setelah mendaftar, pindai QR untuk mengamankan akun.</small></div></li>
                     <li><span>4</span><div><strong>Lengkapi persyaratan media</strong><small>Dokumen umum dan khusus menyesuaikan kategori pilihan.</small></div></li>
                 </ol>
@@ -69,20 +69,24 @@
                             <label for="register-email">Alamat email aktif <span>*</span></label>
                             <div class="auth-input-action">
                                 <input id="register-email" name="email" type="email" autocomplete="email" placeholder="nama@perusahaan.co.id" required>
-                                <button class="auth-inline-button" type="button" data-send-email-otp data-url="{{ route('register.email-otp') }}">Kirim OTP email</button>
+                                @if (config('auth.registration_email_otp_required'))
+                                    <button class="auth-inline-button" type="button" data-send-email-otp data-url="{{ route('register.email-otp') }}">Kirim OTP email</button>
+                                @endif
                             </div>
-                            <small class="auth-field-note">Pastikan dapat menerima email. Kode berlaku selama 10 menit.</small>
+                            <small class="auth-field-note">{{ config('auth.registration_email_otp_required') ? 'Pastikan dapat menerima email. Kode berlaku selama 10 menit.' : 'Verifikasi email dilewati sementara untuk pengujian lokal.' }}</small>
                         </div>
-                        <div class="auth-field">
-                            <label for="register-email-otp">Kode OTP email <span>*</span></label>
-                            <input id="register-email-otp" name="email_otp" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" placeholder="6 digit kode dari email" required>
-                        </div>
+                        @if (config('auth.registration_email_otp_required'))
+                            <div class="auth-field">
+                                <label for="register-email-otp">Kode OTP email <span>*</span></label>
+                                <input id="register-email-otp" name="email_otp" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" placeholder="6 digit kode dari email" required>
+                            </div>
+                        @endif
                         <div class="auth-field">
                             <label for="register-phone">Nomor HP / WhatsApp PIC <span>*</span></label>
                             <div class="auth-input-action">
                                 <input id="register-phone" name="kontak_pic" type="tel" autocomplete="tel" placeholder="+62 812-0000-0000" required>
                             </div>
-                            <small class="auth-field-note">Nomor ini hanya untuk kontak PIC; verifikasi akun menggunakan OTP email.</small>
+                            <small class="auth-field-note">{{ config('auth.registration_email_otp_required') ? 'Nomor ini hanya untuk kontak PIC; verifikasi akun menggunakan OTP email.' : 'Nomor ini hanya untuk kontak PIC.' }}</small>
                         </div>
                         <div class="auth-field">
                             <label for="register-password">Kata sandi <span>*</span></label>
@@ -107,7 +111,7 @@
                     <p class="auth-alert" data-form-message role="status" aria-live="polite" hidden></p>
                     <ul class="auth-errors" data-form-errors aria-live="polite" hidden></ul>
                     <button class="auth-submit" type="submit" data-submit-label="Daftar">Buat akun & lanjutkan aktivasi 2FA <span>→</span></button>
-                    <p class="auth-switch">Sudah memiliki akun? <a href="{{ route('login.page', ['media' => $mediaSlug]) }}">Masuk di sini</a></p>
+                    <p class="auth-switch">Sudah memiliki akun? <a href="{{ route('login', ['media' => $mediaSlug]) }}">Masuk di sini</a></p>
                 </form>
             </div>
         </section>

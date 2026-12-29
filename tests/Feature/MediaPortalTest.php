@@ -42,7 +42,7 @@ class MediaPortalTest extends TestCase
 
     public function test_portal_auth_links_open_category_specific_forms(): void
     {
-        $this->get(route('login.page', ['media' => 'streaming']))
+        $this->get(route('login', ['media' => 'streaming']))
             ->assertOk()
             ->assertSee('Masuk ke SIP MEDIA')
             ->assertSee('Media Streaming');

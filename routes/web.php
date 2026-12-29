@@ -9,6 +9,7 @@ use App\Http\Controllers\Auth\TwoFactorController;
 use App\Http\Controllers\MediaPortalController;
 use App\Http\Controllers\Pendaftar\MediaProfileController;
 use App\Http\Controllers\Pendaftar\MonthlyReportController;
+use App\Http\Controllers\Pendaftar\PortalPageController;
 use App\Http\Controllers\Pendaftar\SubmissionController;
 use App\Http\Controllers\Pimpinan\DashboardController;
 use Illuminate\Http\Request;
@@ -33,7 +34,7 @@ Route::middleware('guest')->group(function () {
             'portal' => $portal,
             'mediaSlug' => $mediaSlug,
         ]);
-    })->name('login.page');
+    })->name('login');
 
     Route::get('/daftar/{media}', function (string $media) {
         $portal = config("media_portals.portals.{$media}");
@@ -94,8 +95,18 @@ Route::middleware(['auth', '2fa.verified', 'role:pendaftar'])
     ->prefix('pendaftar')
     ->name('pendaftar.')
     ->group(function () {
-        Route::get('/dashboard', fn () => response()->json(['dashboard' => 'pendaftar']))
-            ->name('dashboard');
+        Route::get('/dashboard', [PortalPageController::class, 'dashboard'])->name('dashboard');
+        Route::get('/profil-perusahaan', [PortalPageController::class, 'companyProfile'])
+            ->name('profile.page');
+        Route::get('/pengajuan', [PortalPageController::class, 'submissions'])->name('submissions.page');
+        Route::get('/pengajuan/konfirmasi', [PortalPageController::class, 'confirmation'])
+            ->name('submissions.confirmation');
+        Route::get('/perbaikan-riwayat', [PortalPageController::class, 'repairs'])
+            ->name('repairs.page');
+        Route::get('/agenda-bukti-tayang', [PortalPageController::class, 'agenda'])->name('agenda.page');
+        Route::get('/notifikasi', [PortalPageController::class, 'notifications'])->name('notifications.page');
+        Route::get('/bantuan', [PortalPageController::class, 'faq'])->name('faq.page');
+        Route::get('/akun', [PortalPageController::class, 'account'])->name('account.page');
         Route::get('/profile', [MediaProfileController::class, 'show'])->name('profile.show');
         Route::patch('/profile', [MediaProfileController::class, 'update'])->name('profile.update');
         Route::get('/submissions', [SubmissionController::class, 'index'])->name('submissions.index');

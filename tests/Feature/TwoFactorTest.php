@@ -33,15 +33,29 @@ class TwoFactorTest extends TestCase
 
     public function test_new_user_can_view_two_factor_setup_and_qr_code(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create([
+            'google2fa_secret' => 'JBSWY3DPEHPK3PXP',
+        ]);
         $user->assignRole(Role::findOrCreate('pendaftar', 'web'));
 
-        $this->actingAs($user)
-            ->get(route('2fa.setup'))
+        $response = $this->actingAs($user)
+            ->get(route('2fa.setup'));
+
+        $response
             ->assertOk()
             ->assertSee('Aktivasi Google Authenticator')
             ->assertSee('data:image/svg+xml;base64,', false)
             ->assertSee('Kunci ini dapat menghasilkan kode login.');
+
+        $matched = preg_match('/<img class="auth-qr-code" src="([^"]+)"/', $response->getContent(), $matches);
+        $this->assertSame(1, $matched);
+        $qrCodeSrc = html_entity_decode($matches[1], ENT_QUOTES | ENT_HTML5);
+        $dataUriPrefix = 'data:image/svg+xml;base64,';
+        $this->assertStringStartsWith($dataUriPrefix, $qrCodeSrc);
+
+        $qrCodeSvg = base64_decode(substr($qrCodeSrc, strlen($dataUriPrefix)), true);
+        $this->assertIsString($qrCodeSvg);
+        $this->assertStringContainsString('<svg', $qrCodeSvg);
     }
 
     public function test_verified_admin_can_open_role_protected_dashboard(): void

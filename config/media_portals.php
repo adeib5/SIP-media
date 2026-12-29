@@ -56,6 +56,8 @@ return [
     'portals' => [
         'online-siber' => [
             'name' => 'Media Online / Siber',
+            'sidebar_name' => 'Online / Siber',
+            'category_slug' => 'media-online',
             'title' => 'Kerja Sama Media Online / Siber',
             'badge' => 'Syarat Khusus Tahun 2026 · 17 Poin Resmi',
             'description' => 'Portal berita siber berbadan hukum PT dengan wartawan UKW di Pemkot, subdomain berita Pemkot, dan pelaporan minimal 8 berita per bulan. Sebelum masuk ke dashboard, pendaftar wajib menggunakan akun individual dan mengaktifkan Google Authenticator (2FA).',
@@ -88,6 +90,8 @@ return [
         ],
         'media-cetak' => [
             'name' => 'Media Cetak',
+            'sidebar_name' => 'Media Cetak',
+            'category_slug' => 'media-cetak',
             'title' => 'Kerja Sama Media Cetak',
             'badge' => 'Kualifikasi Media Cetak · UU Pers & Perwali',
             'description' => 'Koran, tabloid, atau majalah berbadan hukum pers (PT/Yayasan/Koperasi) terverifikasi faktual dengan bukti oplah dan kontinuitas terbit 3 bulan. Sebelum masuk ke dashboard, pendaftar wajib menggunakan akun individual dan mengaktifkan Google Authenticator (2FA).',
@@ -119,6 +123,8 @@ return [
         ],
         'televisi' => [
             'name' => 'Televisi / Elektronik',
+            'sidebar_name' => 'Televisi / Elektronik',
+            'category_slug' => 'televisi',
             'title' => 'Kerja Sama Televisi / Elektronik',
             'badge' => 'Kualifikasi Media Elektronik · Bukan TV Streaming',
             'description' => 'Stasiun televisi berizin IPP Tetap yang telah bermigrasi ke siaran digital dan dapat diakses langsung melalui perangkat TV (bukan TV streaming). Sebelum masuk ke dashboard, pendaftar wajib menggunakan akun individual dan mengaktifkan Google Authenticator (2FA).',
@@ -150,6 +156,8 @@ return [
         ],
         'streaming' => [
             'name' => 'Media Streaming',
+            'sidebar_name' => 'Media Streaming',
+            'category_slug' => 'streaming',
             'title' => 'Kerja Sama Media Streaming',
             'badge' => 'Media Streaming Digital · Bukti Kepemilikan Kanal',
             'description' => 'Platform siaran langsung dan rekaman digital (YouTube/OTT/Live) dengan bukti kelola kanal resmi, kru & alat produksi, serta data audiens terukur. Sebelum masuk ke dashboard, pendaftar wajib menggunakan akun individual dan mengaktifkan Google Authenticator (2FA).',
@@ -180,6 +188,8 @@ return [
         ],
         'produksi-khusus' => [
             'name' => 'Liputan / Produksi Khusus',
+            'sidebar_name' => 'Liputan / Produksi Khusus',
+            'category_slug' => 'produksi-khusus',
             'title' => 'Kerja Sama Liputan / Produksi Khusus',
             'badge' => 'Produksi Khusus sesuai KBLI · Video, Foto & Dokumentasi',
             'description' => 'Penyedia jasa dokumentasi, fotografi, videografi, video profil daerah, dokumenter, dan konten edukasi publik sesuai ruang lingkup KBLI & HAKI karya. Sebelum masuk ke dashboard, pendaftar wajib menggunakan akun individual dan mengaktifkan Google Authenticator (2FA).',

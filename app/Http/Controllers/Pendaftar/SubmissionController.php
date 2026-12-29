@@ -54,7 +54,12 @@ class SubmissionController extends Controller
         }
 
         $files = $request->file('documents', []);
-        $this->validateDocumentSet($files, $category->id);
+        $notApplicableDocuments = $this->validateDocumentSet(
+            $files,
+            $category->id,
+            $data['not_applicable'] ?? [],
+            $data['not_applicable_reasons'] ?? [],
+        );
 
         $duplicate = $profile->submissions()
             ->where('category_id', $category->id)
@@ -75,6 +80,7 @@ class SubmissionController extends Controller
                 $category,
                 $data,
                 $files,
+                $notApplicableDocuments,
                 &$storedPaths,
             ): Submission {
                 $submission = $profile->submissions()->create([
@@ -93,6 +99,14 @@ class SubmissionController extends Controller
                         'requirement_master_id' => (int) $requirementId,
                         'file_path' => $path,
                         'status_dokumen' => 'menunggu',
+                    ]);
+                }
+
+                foreach ($notApplicableDocuments as $requirementId => $reason) {
+                    $submission->documents()->create([
+                        'requirement_master_id' => $requirementId,
+                        'status_dokumen' => 'menunggu',
+                        'alasan_tidak_berlaku' => $reason,
                     ]);
                 }
 
@@ -213,36 +227,89 @@ class SubmissionController extends Controller
 
     /**
      * @param  array<int|string, UploadedFile>  $files
+     * @param  array<int|string, bool|int|string>  $notApplicable
+     * @param  array<int|string, string>  $reasons
+     * @return array<int, string>
      */
-    private function validateDocumentSet(array $files, int $categoryId): void
-    {
+    private function validateDocumentSet(
+        array $files,
+        int $categoryId,
+        array $notApplicable,
+        array $reasons,
+    ): array {
         $requirements = RequirementMaster::query()
             ->where('is_active', true)
             ->where(function (Builder $query) use ($categoryId): void {
                 $query->whereNull('category_id')->orWhere('category_id', $categoryId);
             })
-            ->get(['id', 'is_wajib']);
+            ->get(['id', 'is_wajib', 'bisa_tidak_berlaku']);
 
-        $allowedIds = $requirements->pluck('id')->map(fn (int $id): string => (string) $id)->all();
-        $uploadedIds = array_map('strval', array_keys($files));
+        $allowedIds = $requirements->pluck('id')->map(fn (int $id): int => (int) $id)->all();
+        $uploadedIds = array_map('intval', array_keys($files));
+        $notApplicableIds = [];
 
-        if (array_diff($uploadedIds, $allowedIds) !== []) {
+        foreach ($notApplicable as $requirementId => $isNotApplicable) {
+            if (filter_var($isNotApplicable, FILTER_VALIDATE_BOOLEAN)) {
+                $notApplicableIds[] = (int) $requirementId;
+            }
+        }
+        $notApplicableIds = array_values(array_unique($notApplicableIds));
+
+        $providedIds = [...$uploadedIds, ...$notApplicableIds];
+        if (array_diff($providedIds, $allowedIds) !== []) {
             throw ValidationException::withMessages([
                 'documents' => ['Terdapat persyaratan yang tidak berlaku untuk kategori ini.'],
+            ]);
+        }
+
+        if (array_intersect($uploadedIds, $notApplicableIds) !== []) {
+            throw ValidationException::withMessages([
+                'not_applicable' => ['Dokumen tidak dapat diunggah sekaligus ditandai tidak berlaku.'],
+            ]);
+        }
+
+        $requirementsById = $requirements->keyBy('id');
+        $normalizedReasons = [];
+
+        foreach ($notApplicableIds as $requirementId) {
+            $requirement = $requirementsById->get($requirementId);
+            $reason = trim((string) ($reasons[$requirementId] ?? ''));
+
+            if ($requirement === null || ! $requirement->bisa_tidak_berlaku) {
+                throw ValidationException::withMessages([
+                    'not_applicable' => ['Persyaratan ini tidak dapat ditandai tidak berlaku.'],
+                ]);
+            }
+
+            if ($reason === '') {
+                throw ValidationException::withMessages([
+                    "not_applicable_reasons.{$requirementId}" => ['Alasan wajib diisi saat dokumen ditandai tidak berlaku.'],
+                ]);
+            }
+
+            $normalizedReasons[$requirementId] = $reason;
+        }
+
+        $reasonIds = array_map('intval', array_keys($reasons));
+        if (array_diff($reasonIds, $notApplicableIds) !== []) {
+            throw ValidationException::withMessages([
+                'not_applicable_reasons' => ['Alasan hanya dapat dikirim untuk dokumen yang ditandai tidak berlaku.'],
             ]);
         }
 
         $requiredIds = $requirements
             ->where('is_wajib', true)
             ->pluck('id')
-            ->map(fn (int $id): string => (string) $id)
+            ->map(fn (int $id): int => (int) $id)
             ->all();
 
-        if (array_diff($requiredIds, $uploadedIds) !== []) {
+        if (array_diff($requiredIds, $providedIds) !== []) {
             throw ValidationException::withMessages([
-                'documents' => ['Semua dokumen persyaratan wajib harus diunggah.'],
+                'documents' => ['Semua persyaratan wajib harus diunggah atau ditandai tidak berlaku dengan alasan yang sah.'],
             ]);
         }
+
+        return $normalizedReasons;
     }
 
     private function storeDocument(UploadedFile $file, int $submissionId): string
@@ -284,6 +351,7 @@ class SubmissionController extends Controller
                 'requirement_master_id' => $document->requirement_master_id,
                 'nama_dokumen' => $document->requirementMaster?->nama_dokumen,
                 'file_path' => $document->file_path,
+                'alasan_tidak_berlaku' => $document->alasan_tidak_berlaku,
                 'status_dokumen' => $document->status_dokumen,
                 'catatan_verifikator' => $document->catatan_verifikator,
             ])->values(),

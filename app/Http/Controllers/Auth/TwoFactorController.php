@@ -39,10 +39,12 @@ class TwoFactorController extends Controller
         }
 
         $secret = $user->google2fa_secret;
-        $svg = $this->google2fa->getQRCodeInline('SIP MEDIA', $user->email, $secret);
-        $qrCodeSvg = 'data:image/svg+xml;base64,'.base64_encode($svg);
+        $qrCode = $this->google2fa->getQRCodeInline('SIP MEDIA', $user->email, $secret);
+        $qrCodeSrc = str_starts_with($qrCode, 'data:image/')
+            ? $qrCode
+            : 'data:image/svg+xml;base64,'.base64_encode($qrCode);
 
-        return view('auth.two-factor.setup', compact('qrCodeSvg', 'secret'));
+        return view('auth.two-factor.setup', compact('qrCodeSrc', 'secret'));
     }
 
     public function enable(Request $request): RedirectResponse
