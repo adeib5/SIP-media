@@ -104,11 +104,13 @@
         <div class="member-main">
             <header class="member-topbar {{ $activePage === 'faq' ? 'member-topbar-faq' : '' }}">
                 <div class="member-breadcrumb {{ $activePage === 'faq' ? 'member-breadcrumb-faq' : '' }}">
-                    @if (in_array($activePage, ['dashboard', 'faq'], true))
-                        <strong>{{ html_entity_decode(trim($__env->yieldContent('page-title'))) }}</strong>
-                        @if ($activePage === 'faq')
-                            <small>{{ html_entity_decode(trim($__env->yieldContent('page-subtitle'))) }}</small>
-                        @endif
+                    @if (in_array($activePage, ['dashboard', 'faq', 'profile'], true) || View::hasSection('topbar-heading'))
+                        <div class="member-topbar-heading-wrap">
+                            <strong>{{ html_entity_decode(trim($__env->yieldContent('page-title'))) }}</strong>
+                            @if ($activePage === 'faq' || View::hasSection('topbar-heading'))
+                                <small>{{ html_entity_decode(trim($__env->yieldContent('page-subtitle'))) }}</small>
+                            @endif
+                        </div>
                     @else
                         <strong>{{ $portal['name'] }}</strong>
                         <span>·</span>
@@ -116,9 +118,14 @@
                     @endif
                 </div>
                 <div class="member-top-actions">
-                    <span class="member-pill member-pill-success">{{ $user->google2fa_enabled ? '✓ 2FA Aktif' : '2FA Belum Aktif' }}</span>
+                    <span class="member-pill member-pill-success">{{ $user->google2fa_enabled ? '✓ 2FA Aktif · 1 Sesi' : '2FA Belum Aktif' }}</span>
                     <span class="member-pill">TA {{ now()->year }}</span>
-                    <a class="member-icon-button" href="{{ route('pendaftar.notifications.page') }}" aria-label="Buka notifikasi">♧</a>
+                    <a class="member-icon-button member-bell-link" href="{{ route('pendaftar.notifications.page') }}" aria-label="Buka notifikasi">
+                        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" width="16" height="16"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                        @if ($activityCount > 0)
+                            <span class="member-bell-badge">{{ $activityCount > 99 ? '99+' : $activityCount }}</span>
+                        @endif
+                    </a>
                     <a class="member-account-link" href="{{ route('pendaftar.account.page') }}">
                         <span class="member-avatar member-avatar-small">{{ mb_strtoupper(mb_substr($user->name, 0, 2)) }}</span>
                         <span>{{ $user->name }}</span>
@@ -127,7 +134,7 @@
             </header>
 
             <main class="member-content">
-                @if (! in_array($activePage, ['dashboard', 'faq'], true))
+                @if (! in_array($activePage, ['dashboard', 'faq', 'profile'], true) && ! View::hasSection('topbar-heading'))
                     <header class="member-page-heading">
                         <div>
                             <p>{{ $portal['name'] }} · SIP MEDIA</p>

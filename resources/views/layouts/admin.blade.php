@@ -145,7 +145,7 @@
                             <span class="admin-bell-badge">{{ $unreadCount > 99 ? '99+' : $unreadCount }}</span>
                         @endif
                     </a>
-                    <a class="admin-profile-pill" href="{{ route('admin.users.page') }}">
+                    <a class="admin-profile-pill" href="{{ route('admin.profile.page') }}">
                         <span class="admin-avatar admin-avatar-sm">{{ $initials }}</span>
                         <span>{{ $adminUser->name }}</span>
                     </a>

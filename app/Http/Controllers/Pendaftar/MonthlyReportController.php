@@ -9,6 +9,7 @@ use App\Models\MonthlyReport;
 use App\Models\Partnership;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -29,15 +30,29 @@ class MonthlyReportController extends Controller
         return response()->json($reports);
     }
 
-    public function store(StoreMonthlyReportRequest $request): JsonResponse
+    public function store(StoreMonthlyReportRequest $request): JsonResponse|RedirectResponse
     {
         $profile = $this->profileFor($request);
         $data = $request->validated();
 
         $partnership = Partnership::query()
             ->where('status_kerjasama', 'berjalan')
-            ->whereHas('submission', fn ($query) => $query->where('media_profile_id', $profile->id))
-            ->findOrFail($data['partnership_id']);
+            ->whereHas('submission', fn ($query) => $query
+                ->where('media_profile_id', $profile->id)
+                ->where('status', 'diterima'))
+            ->find($data['partnership_id']);
+
+        if ($partnership === null) {
+            if (! $request->expectsJson()) {
+                return back()->withErrors([
+                    'partnership_id' => 'Bukti tayang hanya dapat diunggah setelah pengajuan disetujui pimpinan dan MOU 3 pihak berstatus Berjalan.',
+                ]);
+            }
+
+            return response()->json([
+                'message' => 'Bukti tayang hanya dapat diunggah setelah pengajuan disetujui pimpinan dan MOU 3 pihak berstatus Berjalan.',
+            ], 403);
+        }
 
         $duplicate = MonthlyReport::query()
             ->where('partnership_id', $partnership->id)
@@ -46,6 +61,12 @@ class MonthlyReportController extends Controller
             ->exists();
 
         if ($duplicate) {
+            if (! $request->expectsJson()) {
+                return back()->withErrors([
+                    'bulan' => 'Laporan untuk kerja sama dan periode ini sudah dikirim.',
+                ]);
+            }
+
             return response()->json([
                 'message' => 'Laporan untuk kerja sama dan periode ini sudah dikirim.',
             ], 409);
@@ -94,6 +115,12 @@ class MonthlyReportController extends Controller
             }
 
             throw $exception;
+        }
+
+        if (! $request->expectsJson()) {
+            return redirect()
+                ->route('pendaftar.agenda.page')
+                ->with('status', 'Bukti tayang berhasil dikirim dan tercatat di audit log.');
         }
 
         return response()->json([

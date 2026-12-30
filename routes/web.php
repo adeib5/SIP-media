@@ -106,8 +106,12 @@ Route::middleware(['auth', '2fa.verified', 'role:pendaftar'])
             ->name('repairs.page');
         Route::get('/agenda-bukti-tayang', [PortalPageController::class, 'agenda'])->name('agenda.page');
         Route::get('/notifikasi', [PortalPageController::class, 'notifications'])->name('notifications.page');
+        Route::post('/notifikasi/preferensi', [PortalPageController::class, 'saveNotificationPreferences'])
+            ->name('notifications.preferences');
         Route::get('/bantuan', [PortalPageController::class, 'faq'])->name('faq.page');
         Route::get('/akun', [PortalPageController::class, 'account'])->name('account.page');
+        Route::put('/akun', [PortalPageController::class, 'updateAccount'])->name('account.update');
+        Route::post('/akun/reset-2fa', [PortalPageController::class, 'resetOwnTwoFactor'])->name('account.reset2fa');
         Route::get('/profile', [MediaProfileController::class, 'show'])->name('profile.show');
         Route::patch('/profile', [MediaProfileController::class, 'update'])->name('profile.update');
         Route::get('/submissions', [SubmissionController::class, 'index'])->name('submissions.index');
@@ -155,6 +159,9 @@ Route::middleware(['auth', '2fa.verified', 'role:admin'])
         Route::put('/akun-pengguna/{targetUser}', [AdminPageController::class, 'updateUserWeb'])->name('users.update');
         Route::post('/akun-pengguna/{targetUser}/reset-2fa', [AdminPageController::class, 'resetUserTwoFactor'])
             ->name('users.reset2fa');
+        Route::get('/profil', [AdminPageController::class, 'profilePage'])->name('profile.page');
+        Route::put('/profil', [AdminPageController::class, 'updateProfile'])->name('profile.update');
+        Route::post('/profil/reset-2fa', [AdminPageController::class, 'resetOwnTwoFactor'])->name('profile.reset2fa');
         Route::get('/notifikasi', [AdminPageController::class, 'notificationsPage'])->name('notifications.page');
 
         Route::get('/categories', [MasterDataController::class, 'categories'])->name('categories.index');

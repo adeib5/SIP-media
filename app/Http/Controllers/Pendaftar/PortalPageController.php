@@ -138,12 +138,19 @@ class PortalPageController extends Controller
             && collect([...$commonRequirements, ...$specificRequirements])
                 ->every(fn (array $requirement): bool => $requirement['requirement_master_id'] !== null);
         $profile = $data['profile'];
-        $data['hasCurrentYearSubmission'] = $profile !== null
-            && $category !== null
-            && $profile->submissions()
+        $currentYearSubmission = ($profile !== null && $category !== null)
+            ? $data['submissions']
                 ->where('category_id', $category->id)
                 ->where('tahun_anggaran', now()->year)
-                ->exists();
+                ->first()
+            : null;
+        $data['hasCurrentYearSubmission'] = $currentYearSubmission !== null;
+
+        if ($currentYearSubmission !== null) {
+            $data['latestSubmission'] = $currentYearSubmission;
+
+            return view('pendaftar.confirmation', $data);
+        }
 
         return view('pendaftar.submissions', $data);
     }
@@ -168,7 +175,9 @@ class PortalPageController extends Controller
             : Partnership::query()
                 ->with(['submission.category'])
                 ->where('status_kerjasama', 'berjalan')
-                ->whereHas('submission', fn ($query) => $query->where('media_profile_id', $profile->id))
+                ->whereHas('submission', fn ($query) => $query
+                    ->where('media_profile_id', $profile->id)
+                    ->where('status', 'diterima'))
                 ->latest()
                 ->get();
         $data['agendas'] = Agenda::query()
@@ -192,7 +201,16 @@ class PortalPageController extends Controller
     {
         $data = $this->pageData($request);
         $user = $data['user'];
+        $unreadBeforeOpen = $data['activityCount'];
+        $lastSeenId = (int) Cache::get($this->notificationsSeenKey($user), 0);
         $data['activities'] = $this->activitiesFor($user);
+        $data['unreadBeforeOpen'] = $unreadBeforeOpen;
+        $data['lastSeenId'] = $lastSeenId;
+        $data['notificationPrefs'] = Cache::get($this->notificationPrefsKey($user), [
+            'email' => true,
+            'whatsapp' => true,
+            'reminder_h2' => true,
+        ]);
 
         $latestActivityId = $this->latestActivityIdFor($user);
         if ($latestActivityId > 0) {
@@ -202,6 +220,20 @@ class PortalPageController extends Controller
         $data['activityCount'] = 0;
 
         return view('pendaftar.notifications', $data);
+    }
+
+    public function saveNotificationPreferences(Request $request): \Illuminate\Http\RedirectResponse
+    {
+        $user = $request->user();
+        abort_unless($user instanceof User, 403);
+
+        Cache::forever($this->notificationPrefsKey($user), [
+            'email' => $request->boolean('email'),
+            'whatsapp' => $request->boolean('whatsapp'),
+            'reminder_h2' => $request->boolean('reminder_h2'),
+        ]);
+
+        return back()->with('status', 'Preferensi notifikasi berhasil disimpan.');
     }
 
     public function faq(Request $request): View
@@ -215,12 +247,85 @@ class PortalPageController extends Controller
     public function account(Request $request): View
     {
         $data = $this->pageData($request);
-        $data['activeSessions'] = config('session.driver') === 'database'
-            ? DB::table(config('session.table'))->where('user_id', $data['user']->id)->count()
-            : null;
-        $data['activities'] = $this->activitiesFor($data['user']);
+        $user = $data['user'];
+
+        $activeSessionRows = config('session.driver') === 'database'
+            ? DB::table(config('session.table'))
+                ->where('user_id', $user->id)
+                ->orderByDesc('last_activity')
+                ->get()
+            : collect();
+
+        $data['activeSessionCount'] = max(1, $activeSessionRows->count());
+        $data['currentSession'] = $activeSessionRows->firstWhere('id', $request->session()->getId())
+            ?? $activeSessionRows->first();
+        $data['activities'] = $this->activitiesFor($user);
+
+        $totpHint = null;
+        if (filled($user->google2fa_secret)) {
+            $secret = (string) $user->google2fa_secret;
+            $totpHint = 'SIPM-'.mb_strtoupper(substr($secret, 0, 4)).'-••••-'.mb_strtoupper(substr($secret, -4));
+        }
+        $data['totpHint'] = $totpHint;
 
         return view('pendaftar.account', $data);
+    }
+
+    public function resetOwnTwoFactor(Request $request): \Illuminate\Http\RedirectResponse
+    {
+        $user = $request->user();
+        abort_unless($user instanceof User, 403);
+
+        $request->validate([
+            'current_password' => ['required', 'current_password'],
+        ]);
+
+        $user->google2fa_secret = null;
+        $user->google2fa_enabled = false;
+        $user->save();
+        $request->session()->forget('2fa_verified');
+
+        activity()
+            ->causedBy($user)
+            ->performedOn($user)
+            ->log('profile.2fa_reset');
+
+        return redirect()->route('2fa.setup')->with('status', '2FA direset. Silakan pindai QR baru.');
+    }
+
+    public function updateAccount(Request $request): \Illuminate\Http\RedirectResponse
+    {
+        $user = $request->user();
+        abort_unless($user instanceof User, 403);
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'email', 'max:255', \Illuminate\Validation\Rule::unique('users', 'email')->ignore($user->id)],
+            'current_password' => ['nullable', 'required_with:password', 'current_password'],
+            'password' => ['nullable', 'string', 'min:8', 'confirmed'],
+        ]);
+
+        DB::transaction(function () use ($user, $validated): void {
+            $user->name = $validated['name'];
+            $user->email = mb_strtolower(trim($validated['email']));
+
+            if (filled($validated['password'] ?? null)) {
+                $user->password = $validated['password'];
+            }
+
+            $user->save();
+
+            activity()
+                ->causedBy($user)
+                ->performedOn($user)
+                ->withProperties([
+                    'email_changed' => $user->wasChanged('email'),
+                    'password_changed' => filled($validated['password'] ?? null),
+                ])
+                ->log('profile.updated');
+        });
+
+        return back()->with('status', 'Perubahan profil akun berhasil disimpan.');
     }
 
     /**
@@ -416,5 +521,10 @@ class PortalPageController extends Controller
     private function notificationsSeenKey(User $user): string
     {
         return "pendaftar:{$user->id}:notifications_last_seen_id";
+    }
+
+    private function notificationPrefsKey(User $user): string
+    {
+        return "pendaftar:{$user->id}:notification_prefs";
     }
 }
